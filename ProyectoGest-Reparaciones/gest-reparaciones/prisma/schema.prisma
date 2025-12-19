@@ -1,0 +1,167 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// --------------------------------------
+// 1. USUARIOS
+// --------------------------------------
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   // "ADMIN", "TECHNICIAN"
+  
+  // Borrado lógico
+  available Boolean  @default(true) 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  repairs   Repair[]
+
+  @@index([available]) // Para filtrar usuarios activos rápidamente
+}
+
+// --------------------------------------
+// 2. CLIENTES
+// --------------------------------------
+model Client {
+  id          Int      @id @default(autoincrement())
+  name        String
+  phoneNumber String
+  email       String?
+  address     String?
+
+  // Borrado lógico
+  available   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  devices     Device[]
+
+  @@index([available])
+}
+
+// --------------------------------------
+// 3. DISPOSITIVOS
+// --------------------------------------
+model Device {
+  id           Int      @id @default(autoincrement())
+  brand        String
+  model        String
+  serialNumber String?
+  passcode     String?
+  condition    String?
+
+  // Relaciones
+  clientId     Int
+  client       Client   @relation(fields: [clientId], references: [id])
+  repairs      Repair[]
+
+  // Borrado lógico
+  available    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([available])
+}
+
+// --------------------------------------
+// 4. PRODUCTOS
+// --------------------------------------
+model Product {
+  id            Int      @id @default(autoincrement())
+  name          String
+  sku           String   @unique
+  purchasePrice Float
+  salePrice     Float
+  stock         Int
+  minStockLevel Int      @default(0)
+
+  // Relaciones
+  repairs       Repair[]
+
+  // Borrado lógico
+  available     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([available])
+}
+
+// --------------------------------------
+// 5. SERVICIOS
+// --------------------------------------
+model Service {
+  id           Int      @id @default(autoincrement())
+  name         String
+  description  String?
+  defaultPrice Float
+
+  repairs      Repair[]
+
+  // Borrado lógico
+  available    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([available])
+}
+
+// --------------------------------------
+// 6. REPARACIONES
+// --------------------------------------
+model Repair {
+  id                 Int      @id @default(autoincrement())
+  status             String
+  priority           String
+  problemDescription String
+  diagnosis          String?
+  privateNotes       String?
+
+  // Relaciones
+  deviceId           Int
+  device             Device   @relation(fields: [deviceId], references: [id])
+
+  technicianId       Int?
+  technician         User?    @relation(fields: [technicianId], references: [id])
+
+  products           Product[]
+  services           Service[]
+  invoice            Invoice?
+
+  // Borrado lógico (útil si cancelas una orden y no quieres verla en lista principal)
+  available          Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([available])
+}
+
+// --------------------------------------
+// 7. FACTURAS
+// --------------------------------------
+model Invoice {
+  id            Int      @id @default(autoincrement())
+  totalAmount   Float
+  paymentMethod String
+  discount      Float    @default(0)
+  issuedAt      DateTime @default(now())
+
+  repairId      Int      @unique
+  repair        Repair   @relation(fields: [repairId], references: [id])
+
+  // Borrado lógico (por si anulas una factura)
+  available     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([available])
+}
